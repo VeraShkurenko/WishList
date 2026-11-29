@@ -50,3 +50,14 @@ data class Wish(
     val received: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
 )
+
+/** Українська множина: 1 день, 2 дні, 5 днів. */
+fun plural(n: Long, one: String, few: String, many: String): String {
+    val mod10 = n % 10
+    val mod100 = n % 100
+    return when {
+        mod10 == 1L && mod100 != 11L -> one
+        mod10 in 2..4 && mod100 !in 12..14 -> few
+        else -> many
+    }
+}

@@ -13,6 +13,9 @@ import com.example.wishlist.data.Sort
 import com.example.wishlist.data.Wish
 import com.example.wishlist.data.WishRepository
 import com.example.wishlist.data.WishStats
+import com.example.wishlist.notify.DailyReminderReceiver
+import com.example.wishlist.notify.ReminderService
+import com.example.wishlist.notify.WishNotifications
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.MonthDay
@@ -60,6 +63,7 @@ class WishViewModel(app: Application) : AndroidViewModel(app) {
     private var loadJob: Job? = null
 
     init {
+        WishNotifications.createChannels(app)
         reload()
     }
 
@@ -86,7 +90,27 @@ class WishViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleReceived(wish: Wish) = viewModelScope.launch {
         repo.setReceived(wish.id, !wish.received)
         reload()
+        if (!wish.received) {
+            val all = repo.stats(null)
+            WishNotifications.showReceived(getApplication(), wish, all.total - all.received)
+        }
     }
+
+    // ---------------- Сповіщення ----------------
+
+    var dailyReminder by mutableStateOf(prefs.getBoolean(KEY_DAILY, false))
+        private set
+
+    fun changeDailyReminder(enabled: Boolean) {
+        dailyReminder = enabled
+        prefs.edit().putBoolean(KEY_DAILY, enabled).apply()
+        if (enabled) DailyReminderReceiver.schedule(getApplication()) else DailyReminderReceiver.cancel(getApplication())
+    }
+
+    /** Запускає сервіс: нагадування прийде через [seconds] с, навіть якщо закрити додаток. */
+    fun remindLater(seconds: Int = ReminderService.DEFAULT_DELAY) = ReminderService.start(getApplication(), seconds)
+
+    fun remindNow() = viewModelScope.launch { WishNotifications.showReminder(getApplication()) }
 
     fun save(wish: Wish) = viewModelScope.launch {
         repo.save(wish)
@@ -118,5 +142,6 @@ class WishViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val KEY_BIRTHDAY = "birthday"
+        const val KEY_DAILY = "daily_reminder"
     }
 }

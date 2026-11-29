@@ -41,6 +41,7 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -82,6 +83,7 @@ import com.example.wishlist.WishViewModel
 import com.example.wishlist.data.Holiday
 import com.example.wishlist.data.Sort
 import com.example.wishlist.data.Wish
+import com.example.wishlist.data.plural
 import com.example.wishlist.ui.theme.Festive
 import com.example.wishlist.ui.theme.uah
 import java.time.Instant
@@ -92,6 +94,7 @@ import java.time.ZoneOffset
 fun WishListScreen(vm: WishViewModel) {
     val snackbar = remember { SnackbarHostState() }
     var pickBirthday by remember { mutableStateOf(false) }
+    var showNotifications by remember { mutableStateOf(false) }
 
     // Після будь-якого видалення (свайпом чи з екрана редагування) показуємо «Повернути»
     LaunchedEffect(vm.lastDeleted) {
@@ -110,7 +113,7 @@ fun WishListScreen(vm: WishViewModel) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Header() }
+            item { Header { showNotifications = true } }
             item { CountdownCard(vm) { pickBirthday = true } }
             item { StatsCard(vm) }
             item { SearchAndSort(vm) }
@@ -139,6 +142,8 @@ fun WishListScreen(vm: WishViewModel) {
         ) { data -> UndoSnackbar(data) }
     }
 
+    if (showNotifications) NotificationSheet(vm) { showNotifications = false }
+
     if (pickBirthday) BirthdayPicker(onDismiss = { pickBirthday = false }) {
         vm.saveBirthday(it)
         pickBirthday = false
@@ -146,17 +151,31 @@ fun WishListScreen(vm: WishViewModel) {
 }
 
 @Composable
-private fun Header() {
-    Column(
+private fun Header(onBell: () -> Unit) {
+    Row(
         Modifier
             .statusBarsPadding()
             .padding(top = 20.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Мій список", color = Festive.TextSecondary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        Text(
-            "бажань ✨",
-            style = TextStyle(brush = Festive.accent, fontSize = 40.sp, fontWeight = FontWeight.Black, lineHeight = 44.sp),
-        )
+        Column(Modifier.weight(1f)) {
+            Text("Мій список", color = Festive.TextSecondary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(
+                "бажань ✨",
+                style = TextStyle(brush = Festive.accent, fontSize = 40.sp, fontWeight = FontWeight.Black, lineHeight = 44.sp),
+            )
+        }
+        Box(
+            Modifier
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(Festive.Card)
+                .border(1.dp, Festive.Stroke, CircleShape)
+                .bouncyClick(onBell),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Notifications, "Сповіщення", tint = Festive.Gold)
+        }
     }
 }
 
@@ -195,7 +214,7 @@ private fun CountdownCard(vm: WishViewModel, onPickBirthday: () -> Unit) {
                         )
                         if (value > 0) {
                             Text(
-                                " " + pluralDays(value), color = Color.White, fontSize = 20.sp,
+                                " " + plural(value, "день", "дні", "днів"), color = Color.White, fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 9.dp),
                             )
                         }
@@ -206,16 +225,6 @@ private fun CountdownCard(vm: WishViewModel, onPickBirthday: () -> Unit) {
                 Text("Натисни, щоб змінити дату", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
             }
         }
-    }
-}
-
-private fun pluralDays(n: Long): String {
-    val mod10 = n % 10
-    val mod100 = n % 100
-    return when {
-        mod10 == 1L && mod100 != 11L -> "день"
-        mod10 in 2..4 && mod100 !in 12..14 -> "дні"
-        else -> "днів"
     }
 }
 
